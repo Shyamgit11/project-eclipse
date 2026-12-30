@@ -4,6 +4,10 @@ A third-person, open-world mystery that runs in the browser. It is 2049. For a m
 
 This first chapter is one full district, **Novara Central**.
 
+**[Play it in your browser](https://shyamgit11.github.io/project-eclipse/)** on a computer with a keyboard and mouse.
+
+![Aiden Cross facing the memorial ring in Novara at night](public/share.jpg)
+
 ## Run it
 
 ```
@@ -11,6 +15,7 @@ npm install
 npm run dev       # development server
 npm run build     # static site in dist/
 npm run preview   # serve the build
+npm run build:crazygames   # build for CrazyGames, in dist-crazygames/
 ```
 
 You need Node 22 or newer and a desktop browser with WebGL 2. The build uses relative paths, so `dist/` works on any static host, including GitHub Pages.
@@ -35,7 +40,7 @@ You need Node 22 or newer and a desktop browser with WebGL 2. The build uses rel
 | G | Throw a decoy pinger |
 | Tab, M, J, K | Inventory, map, journal, skills |
 | R | Right the car |
-| Esc | Pause |
+| Esc or P | Pause |
 
 ## Code map
 
@@ -48,5 +53,7 @@ You need Node 22 or newer and a desktop browser with WebGL 2. The build uses rel
 | `src/data/story.ts` | Dialogue, missions, echoes, items, endings |
 | `src/systems` | Sound (all synthesised), saves and settings |
 | `src/ui` | React interface |
+
+I built this using AI for assistance.
 
 Third-party work is listed in [CREDITS.md](CREDITS.md).
