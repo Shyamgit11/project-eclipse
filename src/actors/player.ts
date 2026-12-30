@@ -1,0 +1,26 @@
+import * as THREE from 'three';
+import { RAPIER, type Physics } from '../world/physics';
+import { Rig, SKINS } from './rig';
+import { Mesher } from '../world/mesher';
+export type Input = { x: number; z: number; run: boolean; jump: boolean; crouch: boolean };
+/** Aiden: capsule controller with steps, slopes and gravity, and blended locomotion. */
+export class Player {
+  rig = new Rig('aiden', 'aiden_0', { skin: SKINS[0], hair: '#3a2f28' }); body: RAPIER.RigidBody; col: RAPIER.Collider; cc: RAPIER.KinematicCharacterController; pos = new THREE.Vector3(); vel = new THREE.Vector3(); vy = 0; ground = true; air = 0; face = 0; stamina = 100; health = 100; crouch = false; speed = 0; busy = 0; seat = false; steps = 0; onStep: (run: boolean) => void; pack: THREE.Mesh; land = 0;
+  constructor(public phys: Physics, root: THREE.Group, mat: THREE.Material) {
+    root.add(this.rig.g); this.body = phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setCanSleep(false).setTranslation(0, 1, 0)); this.col = phys.world.createCollider(RAPIER.ColliderDesc.capsule(.55, .32), this.body); this.cc = phys.world.createCharacterController(.03); this.cc.enableAutostep(.38, .15, false); this.cc.enableSnapToGround(.35); this.cc.setMaxSlopeClimbAngle(.9); this.cc.setApplyImpulsesToDynamicBodies(true); this.cc.setCharacterMass(75);
+    // the receiver Lena built, worn across the back
+    const m = new Mesher(); m.box(0, 0, 0, .25, .33, .11, '#4a4238', { r: .85 }); m.box(0, .02, -.065, .19, .2, .03, '#1c1d1f', { m: .5, r: .4 }); m.box(.05, .06, -.083, .06, .03, .01, '#ff5a36', { e: 4 }); m.box(-.04, .06, -.083, .08, .05, .01, '#ffd79a', { e: 1.4 }); m.cyl(.1, .15, 0, .006, .009, .42, '#b9b4a6', { m: .9, r: .3 }, 6); m.box(0, .17, .02, .2, .03, .1, '#33302a', { r: .9 }); this.pack = new THREE.Mesh(m.props(), mat); this.pack.castShadow = true; this.pack.visible = false; const s = this.rig.bones.spine_03; s.updateWorldMatrix(true, false); const w = new THREE.Vector3(0, 1.30, -.19), inv = s.matrixWorld.clone().invert(); this.pack.position.copy(w.applyMatrix4(inv)); this.pack.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(inv)); s.add(this.pack);
+  }
+  place(x: number, y: number, z: number, ry = 0) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.vy = 0; this.face = ry; this.body.setTranslation({ x, y: y + .9, z }, true); this.body.setNextKinematicTranslation({ x, y: y + .9, z }); this.body.setEnabled(true); this.sync(0, 0); }
+  hide(v: boolean) { this.rig.g.visible = !v; this.col.setEnabled(!v); }
+  act(n: string, t: number) { this.busy = t; this.rig.play(n, .18, 1, true); }
+  update(dt: number, i: Input, yaw: number, boost: number) {
+    this.busy = Math.max(0, this.busy - dt); this.land = Math.max(0, this.land - dt); const m = this.busy ? 0 : Math.min(1, Math.hypot(i.x, i.z)); this.crouch = i.crouch; const run = i.run && !this.crouch && this.stamina > 1 && m > .1; const top = this.crouch ? 1.7 : run ? 6.4 * boost : 2.05 + (m > .1 ? 0 : 0); const a = Math.atan2(i.x, i.z) + yaw, tx = m * Math.sin(a) * top, tz = m * Math.cos(a) * top, k = 1 - Math.exp(-dt * (this.ground ? (m ? 9 : 12) : 2.2)); this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
+    this.stamina = Math.min(100, Math.max(0, this.stamina + dt * (run ? -9 / boost : 13))); if (this.ground && i.jump && !this.busy && !this.crouch && this.stamina > 6) { this.vy = 6.4; this.ground = false; this.stamina -= 6; this.rig.play('Jump_Start', .08, 1.5, true); } this.vy -= 18 * dt; if (this.ground && this.vy < -2) this.vy = -2;
+    this.cc.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vy * dt, z: this.vel.z * dt }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); const d = this.cc.computedMovement(), was = this.ground; this.ground = this.cc.computedGrounded(); if (this.ground && !was && this.vy < -5) { this.land = .22; if (this.vy < -15) this.health -= (-this.vy - 14) * 6; } if (this.ground && this.vy < 0) this.vy = 0; this.air = this.ground ? 0 : this.air + dt; const p = this.body.translation(); this.body.setNextKinematicTranslation({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z }); this.pos.set(p.x + d.x, p.y + d.y - .9, p.z + d.z); this.speed = Math.hypot(d.x, d.z) / Math.max(dt, .001);
+    if (m > .1) { let q = Math.atan2(this.vel.x, this.vel.z) - this.face; q = Math.atan2(Math.sin(q), Math.cos(q)); this.face += q * (1 - Math.exp(-dt * 11)); } this.sync(dt, m);
+  }
+  sync(dt: number, m: number) {
+    const r = this.rig, s = this.speed; r.g.position.copy(this.pos); r.g.position.y -= .02; r.g.rotation.y = this.face; if (!this.busy) { if (this.seat) r.play('Driving_Loop'); else if (this.air > .16) r.play('Jump_Loop', .18); else if (this.land > .1) r.play('Jump_Land', .08, 1.6, true); else if (this.crouch) m > .1 && s > .3 ? r.play('Crouch_Fwd_Loop', .2, .6 + s * .35) : r.play('Crouch_Idle_Loop', .25); else if (s > 4.6) r.play('Sprint_Loop', .22, s / 6.6); else if (s > 2.7) r.play('Jog_Fwd_Loop', .22, s / 3.6); else if (s > .25) r.play('Walk_Loop', .22, .35 + s * .42); else r.play('Idle_Loop', .28); } r.update(dt, 0); if (this.ground && s > .6 && dt) { this.steps += s * dt; const L = s > 3.4 ? 1.35 : .78; if (this.steps > L) { this.steps = 0; if (!this.crouch) this.onStep?.(s > 3.4); } }
+  }
+}
