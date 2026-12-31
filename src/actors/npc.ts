@@ -48,5 +48,12 @@ export class People {
       if (g.car && d < 11 && Math.abs(g.car.speed) > 5) { const cx = -Math.sin(g.car.yaw), cz = -Math.cos(g.car.yaw), dx = a.pos.x - p.x, dz = a.pos.z - p.z, f = dx * cx + dz * cz, s = dx * cz - dz * cx; if (f > -1 && Math.abs(s) < 2.6) { const o = s > 0 ? 1 : -1; a.pos.x += cz * o * dt * 6.5; a.pos.z += -cx * o * dt * 6.5; sp = 0; anim = 'Sprint_Loop'; if (a.sayT < 0) { this.bark(a, 'car'); g.rel(a.c.id, -9); const m = this.mem(a.c.id); if (!m.tags.includes('hit')) m.tags.push('hit'); } } }
       fx = Math.sin(a.face); fz = Math.cos(a.face); a.pos.x += fx * sp * dt; a.pos.z += fz * sp * dt; const rx = Math.abs(((a.pos.x % P) + P) % P - P / 2), rz = Math.abs(((a.pos.z % P) + P) % P - P / 2); const y = Math.min(rx, rz) < 7.95 ? 0 : .15; a.pos.y += (y - a.pos.y) * Math.min(1, dt * 12); a.rig.g.position.copy(a.pos); a.rig.g.rotation.y = a.face; a.rig.play(anim, .3, anim === 'Walk_Loop' ? sp / 1.28 : anim === 'Jog_Fwd_Loop' ? sp / 3.4 : 1); a.rig.update(dt, d); }
   }
+  far: THREE.Object3D[] = []; private fr = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.7);
+  /** Leaves out people the camera can't see, and lists those too far off to matter in a puddle. */
+  cull(cam: THREE.PerspectiveCamera) {
+    this.far.length = 0; this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const one = (r?: any) => { if (!r || !r.g.visible) return; this.ball.center.copy(r.g.position); this.ball.center.y += 1; const d = this.ball.center.distanceTo(cam.position); if (d > 14 && !this.fr.intersectsSphere(this.ball)) r.g.visible = false; else if (d > 30) this.far.push(r.g); };
+    for (const a of this.crowd) one(a.rig); for (const k in this.posts) one(this.posts[k].rig);
+  }
   locate(p: THREE.Vector3): [number, number, number] { const i = Math.max(-N, Math.min(N, Math.round(p.x / P))), j = Math.max(-N, Math.min(N, Math.round(p.z / P))); return [i, j, (p.x > i * P ? 1 : 0) | (p.z > j * P ? 2 : 0)]; }
 }

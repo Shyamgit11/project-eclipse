@@ -17,14 +17,16 @@ function material(m: any, model: string, outfit: string, skin: string, hair: str
 }
 /** A person: shared skeleton, shared clips, own outfit and mixer. */
 export class Rig {
-  g = new THREE.Group(); body: THREE.Object3D; mixer: THREE.AnimationMixer; acts: Record<string, THREE.AnimationAction> = {}; cur = ''; small: THREE.Object3D[] = []; bones: Record<string, THREE.Bone> = {}; acc = 0; nod = 0; nodT = 0; echo?: THREE.ShaderMaterial;
+  g = new THREE.Group(); body: THREE.Object3D; mixer: THREE.AnimationMixer; acts: Record<string, THREE.AnimationAction> = {}; cur = ''; small: THREE.Object3D[] = []; bones: Record<string, THREE.Bone> = {}; acc = 0; nod = 0; nodT = 0; dist = 0; shade: any[] = []; shaded = true; echo?: THREE.ShaderMaterial;
   constructor(public model: Model, outfit: string, o: { skin?: string; hair?: string; h?: number; ghost?: boolean } = {}) {
     this.body = clone(src[model]); this.body.scale.setScalar(o.h || 1); this.g.add(this.body); if (o.ghost) this.echo = echoMat();
-    this.body.traverse((m: any) => { if (m.isBone) this.bones[m.name] = m; if (!m.isMesh) return; if (this.echo) { if (/eyes|lash|brow/.test(m.material.name)) m.visible = false; m.material = this.echo; m.castShadow = false; } else { if (/eyes|lash|brows/.test(m.material.name)) this.small.push(m); m.material = material(m.material, model, outfit, o.skin || SKINS[0], o.hair || '#6b5a4a'); m.castShadow = !/eyes|lash|brow/.test(m.material.name); m.receiveShadow = true; } m.frustumCulled = false; });
+    this.body.traverse((m: any) => { if (m.isBone) this.bones[m.name] = m; if (!m.isMesh) return; if (this.echo) { if (/eyes|lash|brow/.test(m.material.name)) m.visible = false; m.material = this.echo; m.castShadow = false; } else { if (/eyes|lash|brows/.test(m.material.name)) this.small.push(m); m.material = material(m.material, model, outfit, o.skin || SKINS[0], o.hair || '#6b5a4a'); m.castShadow = !/eyes|lash|brow/.test(m.material.name); if (m.castShadow) this.shade.push(m); m.receiveShadow = true; } m.frustumCulled = false; });
+    // A hidden figure has no need of 65 fresh bone matrices, three times a frame.
+    const g = this.g, up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); };
     this.mixer = new THREE.AnimationMixer(this.body); this.play('Idle_Loop', 0); this.mixer.setTime(Math.random() * 2);
   }
   play(n: string, fade = .22, speed = 1, once = false) { const c = clips[n]; if (!c) return; let a = this.acts[n]; if (!a) a = this.acts[n] = this.mixer.clipAction(c); a.timeScale = speed; if (this.cur === n) return; const p = this.acts[this.cur]; a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = speed; a.play(); if (p && fade > 0) p.crossFadeTo(a, fade, false); else if (p) p.stop(); this.cur = n; }
   /** Animation rate falls with distance, which is where crowds usually cost the most. */
-  update(dt: number, dist = 0) { this.acc += dt; const step = dist > 45 ? .1 : dist > 22 ? .05 : 0; if (this.acc >= step) { this.mixer.update(this.acc); this.acc = 0; this.nod += (this.nodT - this.nod) * .1; if (Math.abs(this.nod) > .01) { this.bones.neck_01?.rotateX(this.nod * .4); this.bones.Head?.rotateX(this.nod * .6); } } const s = dist < 11; for (const o of this.small) o.visible = s; }
+  update(dt: number, dist = 0) { this.dist = dist; const sh = dist < 26; if (sh !== this.shaded) { this.shaded = sh; for (const m of this.shade) m.castShadow = sh; } this.acc += dt; const step = dist > 45 ? .1 : dist > 22 ? .05 : 0; if (this.acc >= step) { this.mixer.update(this.acc); this.acc = 0; this.nod += (this.nodT - this.nod) * .1; if (Math.abs(this.nod) > .01) { this.bones.neck_01?.rotateX(this.nod * .4); this.bones.Head?.rotateX(this.nod * .6); } } const s = dist < 11; for (const o of this.small) o.visible = s; }
   dispose() { this.g.removeFromParent(); this.mixer.stopAllAction(); this.echo?.dispose(); }
 }
