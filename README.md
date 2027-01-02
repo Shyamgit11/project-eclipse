@@ -22,7 +22,7 @@ You need Node 22 or newer and a desktop browser with WebGL 2. The build uses rel
 
 ## What is in it
 
-- **City**: 81 blocks streamed in around the player, with procedural facades, parallax room interiors, a harbour, a market, a garden block and four rooms you can enter
+- **City**: 81 blocks streamed in around the player, with procedural facades, parallax room interiors, a harbour, a market, a garden block and four rooms you can enter. Street objects are solid: collision is generated from the same shapes that are drawn
 - **Story**: five missions, three endings, three side stories and 12 echoes to find with the receiver
 - **People**: 48 residents with names, jobs, moods, daily routines and memory of what you said, plus seven story characters
 - **Driving**: three cars on ray-cast suspension, traffic that obeys signals
